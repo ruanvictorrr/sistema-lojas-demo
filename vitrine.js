@@ -28,7 +28,7 @@ function textoPedido(p) {
 // Pago: vira venda na hora. Pagar na loja: segue reservado até o lojista confirmar.
 function fazerPedido(pago, atrasado) {
   const c = precificar(sacola), id = ck.res || novoId(), forma = nomeMeio(ck.pag);
-  const p = { id, numero: id.slice(-5).toUpperCase(), em: new Date().toISOString(), cliente: ck.nome.trim(), fone: ck.fone.trim(), endereco: ck.modo === 'entregar' ? ck.endereco.trim() : '', frete: frete(), forma, pago, ...c, total: totalFinal(c) };
+  const p = { id, numero: id.slice(-5).toUpperCase(), em: new Date().toISOString(), cliente: ck.nome.trim(), fone: formatarFone(ck.fone), endereco: ck.modo === 'entregar' ? ck.endereco.trim() : '', frete: frete(), forma, pago, ...c, total: totalFinal(c) };
   if (!pago || !atrasado) {
     const f = semEstoque(p.itens, id);
     if (f) { soltar(); passo = 'sacola'; avisar(`Acabou: ${acharProd(f.pid).nome} ${f.cor} ${f.tam}. Ajuste a sacola.`); return; }
@@ -44,7 +44,7 @@ const GAVETA = {
     <ul class="linhas">${c.itens.map((i, n) => `<li><span class="mini">${desenho(acharProd(i.pid).tipo, i.cor)}</span><div><strong>${esc(i.nome)}</strong><span>${esc(i.cor)}, ${esc(i.tam)} · ${reais(i.unit)}</span></div><div class="qtd"><button data-a="menos" data-i="${n}" aria-label="Tirar uma">−</button><b>${i.qtd}</b><button data-a="mais" data-i="${n}" aria-label="Pôr mais uma">+</button></div></li>`).join('')}</ul>
     <div class="total"><span>Total</span><strong>${reais(c.total)}</strong></div><button class="bt cheio" data-a="ir" data-v="entrega" ${c.qtd ? '' : 'disabled'}>Continuar</button>`],
   entrega: c => [`Como você recebe`, `<div class="opcoes" role="group" aria-label="Recebimento"><button data-a="modo" data-v="retirar" aria-pressed="${ck.modo === 'retirar'}"><strong>Retirar na loja</strong><span>${esc(loja().local)}</span></button>${loja().entrega ? `<button data-a="modo" data-v="entregar" aria-pressed="${ck.modo === 'entregar'}"><strong>Receber em casa</strong><span>Entrega por ${reais(loja().taxa)}</span></button>` : ''}</div>
-    <label class="campo">Seu nome<input data-ck="nome" value="${esc(ck.nome)}" autocomplete="name"></label><label class="campo">Seu WhatsApp<input data-ck="fone" value="${esc(ck.fone)}" inputmode="tel" autocomplete="tel"></label>
+    <label class="campo">Seu nome<input data-ck="nome" value="${esc(ck.nome)}" autocomplete="name"></label><label class="campo">Seu WhatsApp<input data-ck="fone" data-fone placeholder="(81) 90000-0000" value="${esc(formatarFone(ck.fone))}" inputmode="tel" autocomplete="tel"></label>
     ${ck.modo === 'entregar' ? `<label class="campo">Endereço de entrega<textarea data-ck="endereco" rows="2" autocomplete="street-address">${esc(ck.endereco)}</textarea></label>` : ''}
     <div class="total"><span>Total</span><strong>${reais(totalFinal(c))}</strong></div><div class="dois"><button class="bt leve" data-a="ir" data-v="sacola">Voltar</button><button class="bt" data-a="pagar">Ir para o pagamento</button></div>`],
   pagar: c => { const m = meios(), t = totalFinal(c); if (!m.includes(ck.pag)) ck.pag = m[0]; const res = reservaDe(ck.res);
@@ -149,7 +149,7 @@ document.addEventListener('click', ev => {
   if (a === 'meio') ck.pag = v;
   if (a === 'pagar') {
     if (!ck.nome.trim()) return avisar('Escreva seu nome');
-    if (ck.fone.replace(/\D/g, '').length < 10) return avisar('Escreva seu WhatsApp com DDD');
+    if (formatarFone(ck.fone).length < 14) return avisar('Escreva seu WhatsApp com DDD');
     if (ck.modo === 'entregar' && !ck.endereco.trim()) return avisar('Escreva o endereço de entrega');
     if (segurar()) passo = 'pagar';
   }

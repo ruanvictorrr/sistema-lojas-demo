@@ -107,6 +107,32 @@ const acharForn = id => loja().fornecedores.find(f => f.id === id);
 const total = p => Object.values(p.estoque).reduce((a, b) => a + b, 0);
 const pecas = n => n + (n === 1 ? ' peça' : ' peças');
 
+// (81) 98888-7777 no celular e (81) 3888-7777 no fixo. Tira o +55 e o zero da frente.
+function formatarFone(v) {
+  let d = String(v || '').replace(/\D/g, '').replace(/^0+/, '');
+  if (d.length > 11 && d.startsWith('55')) d = d.slice(2).replace(/^0+/, '');
+  d = d.slice(0, 11);
+  if (d.length < 3) return d && '(' + d;
+  const corte = d.length > 10 ? 7 : 6;
+  return `(${d.slice(0, 2)}) ${d.slice(2, corte)}${d.length > 6 ? '-' + d.slice(corte) : ''}`;
+}
+// Formata enquanto digita, sem tirar o cursor do lugar.
+function digitarFone(c, tipo) {
+  const digitando = /^insert(Composition)?Text$/.test(tipo || '');
+  let v = c.value;
+  // Quem digita +55 termina de escrever antes; quem digita o DDD 55 não perde o DDD.
+  if (digitando && v.trim().startsWith('+') && v.replace(/\D/g, '').length < 13) return;
+  if (digitando && !v.trim().startsWith('+')) v = v.replace(/\D/g, '').replace(/^0+/, '').slice(0, 11);
+  const fim = c.selectionStart === c.value.length;
+  let faltam = c.value.slice(0, c.selectionStart).replace(/\D/g, '').length;
+  const novo = formatarFone(v);
+  if (novo === c.value) return;
+  c.value = novo;
+  let pos = 0;
+  while (faltam > 0 && pos < novo.length) if (/\d/.test(novo[pos++])) faltam--;
+  if (document.activeElement === c) c.setSelectionRange(fim ? novo.length : pos, fim ? novo.length : pos);
+}
+
 // Sem número cadastrado, o WhatsApp abre para a pessoa escolher o contato.
 function linkWhats(fone, texto) {
   let n = String(fone || '').replace(/\D/g, '');
@@ -333,6 +359,8 @@ window.addEventListener('storage', e => { if (e.key === CHAVE) { BD = carregar()
 
 // Redesenha quando algo muda por fora, sem apagar o que a pessoa está digitando.
 let pendente = false;
+document.addEventListener('input', e => { if (e.target.matches('[data-fone]')) digitarFone(e.target, e.inputType); }, true);
+document.addEventListener('change', e => { if (e.target.matches('[data-fone]')) e.target.value = formatarFone(e.target.value); }, true);
 document.addEventListener('input', e => e.target.closest('form')?.setAttribute('data-sujo', ''));
 function atualizar() { if (document.querySelector('form[data-sujo]') || document.activeElement?.matches('input,textarea,select')) pendente = true; else { pendente = false; desenhar(); } }
 const retrato = () => loja().reservas.filter(ativa).map(r => r.id + r.expira).join();
